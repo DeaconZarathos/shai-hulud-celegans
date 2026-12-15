@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shai-Hulud: Conectoma Real de C. elegans // Arrakis Basin</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
+        body { font-family: 'Share Tech Mono', monospace; background-color: #0c0804; color: #e59d48; overflow: hidden; user-select: none; }
+        h1, h2, h3, .font-orbitron { font-family: 'Orbitron', sans-serif; }
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-track { background: rgba(20, 10, 4, 0.8); }
+        ::-webkit-scrollbar-thumb { background: #d97706; border-radius: 2px; }
+        .glow-amber { box-shadow: 0 0 15px rgba(217, 119, 6, 0.4); }
+        .glow-text { text-shadow: 0 0 8px rgba(245, 158, 11, 0.6); }
+        .glass-panel { background: rgba(18, 10, 5, 0.9); backdrop-filter: blur(8px); border: 1px solid rgba(217, 119, 6, 0.3); }
+        #dropHint { transition: opacity .2s; }
+    </style>
+</head>
+<body class="w-screen h-screen relative flex flex-col justify-between">
+
+    <canvas id="simCanvas" class="absolute inset-0 w-full h-full z-0 cursor-crosshair"></canvas>
+
+    <!-- HEADER -->
+    <header class="relative z-10 w-full p-4 flex justify-between items-center glass-panel border-b border-amber-600/30">
+        <div class="flex items-center space-x-3">
+            <div class="w-3 h-3 bg-amber-500 rounded-full animate-ping"></div>
+            <div>
+                <h1 class="text-xl md:text-2xl font-black tracking-widest text-amber-500 glow-text uppercase">
+                    Shai-Hulud // C. elegans Connectome
+                </h1>
+                <p class="text-xs text-amber-700 font-bold uppercase tracking-wider">
+                    Bio-Mechanical Neural Emulation // Arrakis Basin
+                </p>
+            </div>
+        </div>
+        <div class="hidden md:flex items-center space-x-4 text-xs">
+            <div class="bg-black/50 px-3 py-1.5 rounded border border-amber-900/50">
+                <span class="text-amber-700">FUENTE:</span>
+                <span id="hudSource" class="text-amber-400 font-bold ml-1">SINTÉTICO (DEMO)</span>
+            </div>
+            <div class="bg-black/50 px-3 py-1.5 rounded border border-amber-900/50">
+                <span class="text-amber-700">NEURONAS:</span>
+                <span id="hudNeurons" class="text-amber-400 font-bold ml-1">302</span>
+            </div>
+            <div class="bg-black/50 px-3 py-1.5 rounded border border-amber-900/50">
+                <span class="text-amber-700">SINAPSIS:</span>
+                <span id="hudSyn" class="text-amber-400 font-bold ml-1">—</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- TOOLBAR -->
+    <div class="relative z-10 p-4 flex flex-wrap gap-3 items-center justify-between pointer-events-none">
+        <div class="glass-panel p-2 rounded-lg flex items-center gap-2 pointer-events-auto shadow-lg">
+            <span class="text-xs text-amber-700 uppercase font-bold px-2 hidden sm:inline">Spawn:</span>
+            <button id="btnThumper" class="px-3 py-1.5 text-xs rounded border border-amber-500 bg-amber-500/20 text-amber-300 hover:bg-amber-500/40 transition font-bold glow-amber">THUMPER (Vibración)</button>
+            <button id="btnSpice" class="px-3 py-1.5 text-xs rounded border border-amber-800 bg-black/40 text-amber-600 hover:border-amber-500 hover:text-amber-300 transition font-bold">MELANGE (Especia)</button>
+            <button id="btnClear" class="px-3 py-1.5 text-xs rounded border border-red-900/50 bg-red-950/30 text-red-400 hover:bg-red-900/50 transition font-bold">LIMPIAR</button>
+        </div>
+
+        <div class="glass-panel p-2 rounded-lg flex items-center gap-2 pointer-events-auto shadow-lg">
+            <button id="btnLoad" class="px-3 py-1.5 text-xs rounded border border-teal-500 bg-teal-600/20 text-teal-200 hover:bg-teal-500/40 transition font-bold">CARGAR CONECTOMA (CSV, varios)</button>
+            <input id="fileInput" type="file" accept=".csv,.tsv,.txt" multiple class="hidden">
+            <button id="btnToggleSim" class="px-3 py-1.5 text-xs rounded border border-amber-500 bg-amber-600/30 text-amber-200 hover:bg-amber-500/50 transition font-bold">PAUSAR SIM</button>
+            <button id="btnToggleHUD" class="px-3 py-1.5 text-xs rounded border border-amber-800 bg-black/40 text-amber-500 hover:text-amber-300 transition font-bold">OCULTAR HUD NEURAL</button>
+        </div>
+    </div>
+
+    <div id="dropHint" class="relative z-10 mx-auto glass-panel rounded px-4 py-2 text-xs text-amber-500 text-center pointer-events-none max-w-xl">
+        <span id="msgLine">Mostrando red SINTÉTICA. Arrastra aquí los 6 CSV del conectoma (ACh, electrical, GABA, Glu, Monoamines, Peptides) a la vez, o usa "Cargar conectoma".</span>
+    </div>
+
+    <!-- HUD INFERIOR -->
+    <div id="connectomeHUD" class="relative z-10 m-4 p-4 glass-panel rounded-xl flex flex-col lg:flex-row gap-6 pointer-events-auto border-amber-500/40">
+
+        <div class="flex-1 flex flex-col justify-between space-y-3 border-b lg:border-b-0 lg:border-r border-amber-900/40 pr-0 lg:pr-4 pb-3 lg:pb-0">
+            <div>
+                <h3 class="text-xs font-bold text-amber-400 tracking-wider uppercase mb-2 flex justify-between">
+                    <span>1. TRANSDUCCIÓN SENSORIAL</span>
+                    <span class="text-amber-600">INPUT ESTRICTO</span>
+                </h3>
+                <div class="space-y-2 text-xs">
+                    <div>
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-amber-500">Mecanorreceptores (ALM/PLM/AVM):</span>
+                            <span id="sensory-stat" class="text-amber-300 font-mono">0.00</span>
+                        </div>
+                        <div class="w-full bg-black/60 rounded-full h-2 border border-amber-900/50 overflow-hidden">
+                            <div id="barSeismic" class="bg-gradient-to-r from-amber-700 to-amber-400 h-full w-0 transition-all duration-75"></div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-amber-500">Quimiorreceptores (AWA/AWB/AWC/ASE):</span>
+                            <span id="spice-stat" class="text-amber-300 font-mono">0.00</span>
+                        </div>
+                        <div class="w-full bg-black/60 rounded-full h-2 border border-amber-900/50 overflow-hidden">
+                            <div id="barSpice" class="bg-gradient-to-r from-orange-700 to-orange-400 h-full w-0 transition-all duration-75"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="pt-2">
+                <label class="text-[11px] text-amber-600 block mb-1 font-bold">INTENSIDAD DE VIBRACIÓN (THUMPER)</label>
+                <input id="sliderVib" type="range" min="1" max="10" value="5" class="w-full accent-amber-500 cursor-pointer bg-amber-950">
+            </div>
+        </div>
+
+        <div class="flex-[1.5] border-b lg:border-b-0 lg:border-r border-amber-900/40 pr-0 lg:pr-4 pb-3 lg:pb-0 flex flex-col justify-between">
+            <div>
+                <h3 class="text-xs font-bold text-amber-400 tracking-wider uppercase mb-1 flex justify-between">
+                    <span>2. POTENCIALES DE MEMBRANA</span>
+                    <span id="hudNodes" class="text-amber-600">CONECTOMA VIVO</span>
+                </h3>
+                <p class="text-[10px] text-amber-700 mb-2">Naranja: Sensoriales | Dorado: Interneuronas | Turquesa: Motoras | Verde: Otras</p>
+            </div>
+            <div class="w-full h-24 bg-[#090909] rounded border border-amber-900/50 overflow-hidden relative">
+                <canvas id="brain-canvas" class="w-full h-full"></canvas>
+            </div>
+        </div>
+
+        <div class="flex-1 flex flex-col justify-between">
+            <div>
+                <h3 class="text-xs font-bold text-amber-400 tracking-wider uppercase mb-2 flex justify-between">
+                    <span>3. COMANDO & CORDÓN MOTOR</span>
+                    <span class="text-amber-600">LOCOMOCIÓN</span>
+                </h3>
+                <div class="grid grid-cols-2 gap-2 text-xs mb-3">
+                    <div class="bg-black/50 p-2 rounded border border-amber-900/40">
+                        <div class="text-[10px] text-amber-600">INTERNEURONAS (disparo)</div>
+                        <div id="inter-stat" class="text-sm font-bold text-amber-300 font-mono">0.00</div>
+                    </div>
+                    <div class="bg-black/50 p-2 rounded border border-amber-900/40">
+                        <div class="text-[10px] text-amber-600">MOTORAS (disparo)</div>
+                        <div id="motor-stat" class="text-sm font-bold text-amber-300 font-mono">0.00</div>
+                    </div>
+                    <div class="bg-black/50 p-2 rounded border border-amber-900/40">
+                        <div class="text-[10px] text-amber-600">GIRO DE LA RED (der − izq)</div>
+                        <div id="turn-stat" class="text-sm font-bold text-amber-300 font-mono">0.00</div>
+                    </div>
+                    <div class="bg-black/50 p-2 rounded border border-amber-900/40">
+                        <div class="text-[10px] text-amber-600">IMPULSO → VELOCIDAD</div>
+                        <div id="drive-stat" class="text-sm font-bold text-amber-300 font-mono">0.00</div>
+                    </div>
+                </div>
+                <div class="flex justify-between text-xs bg-black/40 p-2 rounded border border-amber-900/50">
+                    <span class="text-amber-600 font-bold">VELOCIDAD DEL COLOSO:</span>
+                    <span id="speed-stat" class="text-amber-300 font-mono font-bold">0.0 px/s</span>
+                </div>
+            </div>
+            <div class="text-[10px] text-amber-700/80 text-right mt-2 italic">
+                Red real: integración leaky, disparo rectificado, inhibición global. Velocidad = actividad de interneuronas/motoras; giro = balance derecha−izquierda de interneuronas pares.
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // ==BEGIN ENGINE==  (sin dependencias del DOM)
+        // =========================================================================
+        const SENSORY_RE = /^(ALM|PLM|AVM|PVD|FLP|AWA|AWB|AWC|ASE|ASG|ASH|ASI|ASJ|ASK|ADF|ADL|AFD|BAG|URX|OLQ|OLL|IL1|IL2|CEP|ADE|PDE|PHA|PHB|PHC|PQR|AQR|SDQ|PLN|ALN|AUA)/;
+        const MOTOR_RE = /^((DA|DB|DD|VA|VB|VD|AS|VC)\d+|RM[DEFH]\w*|SM[BD]\w*|SI[AB]\w*|URA\w*|M[1-5]\w*|MC\w*|MI)$/;
+        const MUSCLE_RE = /^(BWM|MD[LR]\d|MV[LR]\d|MVULVA|MANAL|MVU|MDU|PM\d|VM\d|UM\d|MU_|HYP|ANAL|VULVA)/i;
+        const INHIB_RE = /^((DD|VD)\d+|RME[DVLR]|AVL|DVB|RIS)$/;
+        const FWD_RE = /^(DB|VB)\d+$/;
+        const BWD_RE = /^(DA|VA)\d+$/;
+        const CMD_RE = /^(AVA[LR]|AVB[LR]|AVD[LR]|AVE[LR]|PVC[LR])$/;
+        const MECH_RE = /^(ALM[LR]|PLM[LR]|AVM)$/;
+        const CHEMO_RE = /^(AWA[LR]|AWB[LR]|AWC[LR]|ASE[LR])$/;
+        const TONIC_RE = /^AVB[LR]$/;
+
+        // clases: 0 sensorial, 1 interneurona, 2 motora, 3 otra
+        function classifyName(n) {
+            if (/^AS\d+$/.test(n)) return 2;
+            if (MOTOR_RE.test(n)) return 2;
+            if (SENSORY_RE.test(n)) return 0;
+            return 1;
+        }
+
+        function splitLine(line, d) {
+            const out = []; let cur = '', q = false;
+            for (const ch of line) {
+                if (ch === '"') q = !q;
+                else if (ch === d && !q) { out.push(cur.trim()); cur = ''; }
+                else cur += ch;
+            }
+            out.push(cur.trim());
+            return out;
+        }
+
+        // Parsea uno o varios CSV/TSV de aristas. inputs: string | [{text, hint}] (hint = nombre de archivo)
+        function parseConnectomeCSV(inputs) {
+            if (typeof inputs === 'string') inputs = [{ text: inputs, hint: '' }];
+            const idx = new Map(), names = [];
+            const getIdx = n => {
+                if (!idx.has(n)) { idx.set(n, names.length); names.push(n); }
+                return idx.get(n);
+            };
+            const chem = new Map(), gap = new Map();
+            const report = [];
+            const isNum = v => v !== undefined && v !== '' && !isNaN(Number(v));
+
+            for (const { text, hint } of inputs) {
+                const lines = text.split(/\r?\n/).filter(l => l.trim() && !l.trim().startsWith('#'));
+                if (lines.length < 2) continue;
+                const first = lines[0];
+                const d = first.includes('\t') ? '\t' : (first.split(';').length > first.split(',').length ? ';' : ',');
+                let rows = lines.map(l => splitLine(l, d));
+                const header = rows[0].map(h => h.toLowerCase().replace(/"/g, ''));
+                const hasHeader = rows[0].some(v => v !== '' && isNaN(Number(v))) && !/^[A-Z]{2,4}[A-Z0-9]*$/.test(rows[0][1] || '');
+                let preC = [], postC = [], wC = -1, tC = -1;
+                if (hasHeader) {
+                    header.forEach((h, i) => {
+                        if (/^(pre|source|from|origin|neuron ?1|presynaptic.*)$/.test(h)) preC.push(i);
+                        else if (/^(post|target|to|neuron ?2|postsynaptic.*)$/.test(h)) postC.push(i);
+                        else if (wC < 0 && /(weight|^w$|synapses|count|number|nsyn|connectivity|strength|nconn)/.test(h)) wC = i;
+                        else if (tC < 0 && /^(type|layer|synclass|kind|synapse_type)$/.test(h)) tC = i;
+                    });
+                    rows = rows.slice(1);
+                }
+                if (!rows.length) continue;
+                const pickName = (cands, def) => {
+                    for (const c of cands) if (!isNum(rows[0][c])) return c;
+                    return cands.length ? cands[0] : def;
+                };
+                const pre = pickName(preC, 0), post = pickName(postC, 1);
+                if (wC < 0) { // columna numérica restante = peso
+                    for (let i = 0; i < rows[0].length; i++)
+                        if (i !== pre && i !== post && !preC.includes(i) && !postC.includes(i) && isNum(rows[0][i])) { wC = i; break; }
+                }
+                const hl = (hint || '').toLowerCase();
+                const modScale = /(monoamin|peptid)/.test(hl) ? 0.3 : 1;
+                let used = 0;
+                for (const r of rows) {
+                    const a = (r[pre] || '').replace(/"/g, '').toUpperCase();
+                    const b = (r[post] || '').replace(/"/g, '').toUpperCase();
+                    if (!a || !b || a === b) continue;
+                    if (MUSCLE_RE.test(a) || MUSCLE_RE.test(b)) continue;
+                    let w = wC >= 0 ? Number(r[wC]) : 1;
+                    if (!isFinite(w) || w <= 0) w = 1;
+                    w *= modScale;
+                    const t = ((tC >= 0 ? r[tC] || '' : '') + ' ' + hl).toLowerCase();
+                    const isGap = /(elec|gap|\bej\b)/.test(t);
+                    const inhib = !isGap && (/gaba/.test(t) || INHIB_RE.test(a));
+                    const i = getIdx(a), j = getIdx(b);
+                    used++;
+                    if (isGap) {
+                        const k = i < j ? i * 100000 + j : j * 100000 + i;
+                        gap.set(k, Math.max(gap.get(k) || 0, w));
+                    } else {
+                        const k = i * 100000 + j;
+                        const prev = chem.get(k) || { w: 0 };
+                        prev.w += w * (inhib ? -1 : 1);
+                        chem.set(k, prev);
+                    }
+                }
+                report.push(`${hint || 'archivo'} (${used})`);
+            }
+            const numericNames = names.filter(n => isNum(n)).length;
+            if (names.length && numericNames / names.length > 0.5)
+                throw new Error('El archivo usa ids numéricos sin nombres de neurona (AVAL, DB1...).');
+            const edges = []; let nChem = 0, nGap = 0;
+            for (const [k, v] of chem) { edges.push([Math.floor(k / 100000), k % 100000, v.w]); nChem++; }
+            for (const [k, w] of gap) {
+                const i = Math.floor(k / 100000), j = k % 100000;
+                edges.push([i, j, w], [j, i, w]); nGap++;
+            }
+            if (names.length < 20 || edges.length < 20)
+                throw new Error('No se reconocieron suficientes conexiones (' + names.length + ' neuronas). Revisa las columnas pre/post/peso.');
+            return { names, cls: names.map(classifyName), edges, nChem, nGap, report };
+        }
+
+        class Connectome {
+            constructor() {
+                this.decay = 0.85;
+                this.gain = 2.5;      // ganancia sináptica (red real: normalizada por entradas)
+                this.theta = 0;       // umbral de disparo
+                this.kappa = 0;       // inhibición global (control de ganancia)
+                this.rect = false;    // activación rectificada
+                this.sensGain = [4.0, 3.5];
+                this.latStrength = 0.8;  // cuánto depende la señal sensorial del lado del estímulo
+                this.pmin = -1;          // piso del potencial de membrana (hiperpolarización máxima)
+                this.steerSign = 1;      // +1: más actividad derecha => giro a la derecha
+                this.loadSynthetic();
+            }
+
+            // Red de demostración (la matriz seno/coseno original) hasta que se cargue un conectoma real
+            loadSynthetic() {
+                const N = 302, names = [], cls = [], edges = [];
+                for (let i = 0; i < N; i++) {
+                    cls.push(i < 30 ? 0 : i < 100 ? 1 : i < 251 ? 2 : 3);
+                    names.push('N' + i);
+                }
+                for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+                    let w = 0;
+                    if (cls[i] === 0 && cls[j] === 1) w = (Math.sin(i * j) * 0.5 + 0.5) * 0.8;
+                    else if (cls[i] === 1 && cls[j] === 2) w = (Math.cos(i + j) * 0.5 + 0.5) * 1.2;
+                    else if (cls[i] === 2 && cls[j] === 2) w = Math.sin(i - j) * 0.3;
+                    if (w !== 0) edges.push([i, j, w]);
+                }
+                this.setNetwork({ names, cls, edges, nChem: 0, nGap: 0 }, 'SINTÉTICO (DEMO)', true);
+            }
+
+            setNetwork(net, sourceLabel, synthetic = false, params = null) {
+                const N = net.names.length;
+                this.N = N;
+                this.names = net.names;
+                this.cls = net.cls;
+                this.source = sourceLabel;
+                this.synthetic = synthetic;
+                this.nChem = net.nChem; this.nGap = net.nGap;
+                if (synthetic) { this.gain = 2.5; this.theta = 0; this.kappa = 0; this.rect = false; this.sensGain = [4.0, 3.5]; this.tonic = 0; }
+                else { // parámetros calibrados con el conectoma completo (279 neuronas)
+                    this.gain = 0.7;     // ganancia sináptica normalizada
+                    this.theta = 0.2;    // umbral de disparo
+                    this.kappa = 3.0;    // inhibición global: evita que la red se sature
+                    this.rect = true;
+                    this.sensGain = [1.0, 1.0];
+                    this.tonic = 0.05;   // tono basal en AVB
+                    this.latStrength = 1.0; // el receptor del lado opuesto al estímulo no recibe señal
+                    this.driveGain = 18;    // actividad de interneuronas/motoras -> velocidad
+                }
+                if (params) Object.assign(this, params);
+                this.potentials = new Float32Array(N);
+                this.act = new Float32Array(N);
+                this.ext = new Float32Array(N);
+
+                // Normalización por neurona postsináptica: w' = G * w / (suma_entradas + 4)
+                // (en la red sintética los pesos ya vienen escalados)
+                const inSum = new Float32Array(N);
+                if (!synthetic) for (const [, j, w] of net.edges) inSum[j] += Math.abs(w);
+                const outLists = Array.from({ length: N }, () => []);
+                for (const [i, j, w] of net.edges) {
+                    const ww = synthetic ? w : this.gain * w / (inSum[j] + 4);
+                    outLists[i].push([j, ww]);
+                }
+                this.outT = outLists.map(l => Int32Array.from(l.map(e => e[0])));
+                this.outW = outLists.map(l => Float32Array.from(l.map(e => e[1])));
+                this.nEdges = net.edges.length;
+
+                // Lateralidad: neuronas pares terminadas en L/R (excepto las impares de la línea media)
+                const UNPAIRED = /^(AVL|PVR|RIR)$/;
+                this.latSign = Int8Array.from(this.names, n =>
+                    (synthetic || UNPAIRED.test(n) || n.length < 3) ? 0 : (n.endsWith('R') ? 1 : n.endsWith('L') ? -1 : 0));
+                // Neuronas de giro: interneuronas pares (clase 1); su balance derecha−izquierda da la orden de giro
+                this.steerR = []; this.steerL = [];
+                this.names.forEach((n, i) => { if (!synthetic && this.cls[i] === 1) { if (this.latSign[i] > 0) this.steerR.push(i); else if (this.latSign[i] < 0) this.steerL.push(i); } });
+
+                const by = re => { const a = []; this.names.forEach((n, i) => { if (re.test(n)) a.push(i); }); return a; };
+                const byCls = c => { const a = []; this.cls.forEach((k, i) => { if (k === c) a.push(i); }); return a; };
+                this.sensoryIndices = byCls(0);
+                this.interIndices = byCls(1);
+                this.motorIndices = byCls(2);
+                this.nonSensIdx = this.interIndices.concat(this.motorIndices);
+                if (synthetic) {
+                    this.mechIdx = Array.from({ length: 6 }, (_, i) => i);
+                    this.chemoIdx = Array.from({ length: 6 }, (_, i) => i + 6);
+                    this.cmdIdx = this.interIndices; this.fwdIdx = this.motorIndices; this.bwdIdx = [];
+                    this.tonicIdx = [];
+                } else {
+                    this.mechIdx = by(MECH_RE);
+                    this.chemoIdx = by(CHEMO_RE);
+                    this.cmdIdx = by(CMD_RE);
+                    this.fwdIdx = by(FWD_RE);
+                    this.bwdIdx = by(BWD_RE);
+                    this.tonicIdx = by(TONIC_RE);
+                    // Respaldo si el archivo no trae esas neuronas concretas
+                    if (!this.mechIdx.length) this.mechIdx = this.sensoryIndices.slice(0, 6);
+                    if (!this.chemoIdx.length) this.chemoIdx = this.sensoryIndices.slice(6, 12);
+                    if (!this.cmdIdx.length) this.cmdIdx = this.interIndices;
+                    if (!this.fwdIdx.length) this.fwdIdx = this.motorIndices;
+                }
+                this.calibrateSteering();
+            }
+
+            // Balance bruto derecha−izquierda de las interneuronas pares, en [-1, 1]
+            balance() {
+                if (!this.steerR.length || !this.steerL.length) return 0;
+                let r = 0, l = 0;
+                for (const i of this.steerR) r += this.rate(i);
+                for (const i of this.steerL) l += this.rate(i);
+                r /= this.steerR.length; l /= this.steerL.length;
+                return (r - l) / (r + l + 0.1);
+            }
+
+            // Autocalibración: el conectoma no es simétrico (un lado responde más que el otro).
+            // Se miden el sesgo de frente y la respuesta a estímulos laterales (±) con receptores
+            // mecánicos y químicos, y se escala cada sentido de giro para que ambos lleguen a ±1.
+            calibrateSteering() {
+                this.turnB0 = 0; this.turnKR = 1; this.turnKL = 1;
+                if (this.synthetic || !this.steerR.length || !this.steerL.length) return;
+                const run = (mech, side) => {
+                    this.potentials = new Float32Array(this.N);
+                    let acc = 0, n = 0;
+                    for (let t = 0; t < 110; t++) {
+                        if (mech) this.step(0.5, 0, side, 0); else this.step(0, 0.5, 0, side);
+                        if (t >= 70) { acc += this.balance(); n++; }
+                    }
+                    return acc / n;
+                };
+                const b0 = (run(true, 0) + run(false, 0)) / 2;
+                const R = [run(true, 1) - b0, run(false, 1) - b0];
+                const L = [b0 - run(true, -1), b0 - run(false, -1)];
+                this.turnB0 = b0;
+                this.turnKR = 1 / Math.max(0.1, Math.min(R[0], R[1]));
+                this.turnKL = 1 / Math.max(0.1, Math.min(L[0], L[1]));
+                this.calib = { b0, R, L };
+                this.potentials = new Float32Array(this.N);
+            }
+
+            step(seismic, spice, sideS = 0, sideC = 0) {
+                const N = this.N, ext = this.ext;
+                ext.fill(0);
+                const ls = this.latStrength || 0;
+                for (const i of this.mechIdx) ext[i] = seismic * this.sensGain[0] * (1 + ls * this.latSign[i] * sideS);
+                for (const i of this.chemoIdx) ext[i] += spice * this.sensGain[1] * (1 + ls * this.latSign[i] * sideC);
+                for (const i of this.tonicIdx) ext[i] += this.tonic || 0; // tono basal de avance (AVB)
+
+                const p = this.potentials, a = this.act;
+                const next = new Float32Array(N);
+                let sumA = 0;
+                for (let j = 0; j < N; j++) {
+                    a[j] = this.rect ? Math.max(0, Math.tanh(p[j] - this.theta)) : Math.tanh(p[j]);
+                    sumA += a[j];
+                }
+                const glob = this.kappa * sumA / N;
+                for (let j = 0; j < N; j++) {
+                    const aj = a[j];
+                    if (aj === 0) continue;
+                    const T = this.outT[j], W = this.outW[j];
+                    for (let k = 0; k < T.length; k++) next[T[k]] += W[k] * aj;
+                }
+                for (let i = 0; i < N; i++) {
+                    let v = this.decay * p[i] + ext[i] - glob + next[i];
+                    next[i] = (this.rect && v < this.pmin) ? this.pmin : v;
+                }
+                this.potentials = next;
+            }
+
+            // Impulso de avance en [0, 1]: actividad de interneuronas + motoras (la red real: tasa de disparo)
+            driveValue() {
+                if (this.synthetic) return Math.tanh(1.5 * this.meanActivity(this.motorIndices));
+                return Math.tanh(this.driveGain * this.meanActivity(this.nonSensIdx));
+            }
+
+            // Orden de giro en [-1, 1] leída de la red: balance de actividad derecha − izquierda en interneuronas pares
+            turn() {
+                if (!this.steerR.length || !this.steerL.length) return 0;
+                const b = this.balance() - this.turnB0;
+                const v = b > 0 ? b * this.turnKR : b * this.turnKL;
+                return this.steerSign * Math.max(-1, Math.min(1, v));
+            }
+
+            // tasa de disparo de una neurona (red real: rectificada; demo: |potencial|)
+            rate(i) {
+                const p = this.potentials[i];
+                return this.rect ? Math.max(0, Math.tanh(p - this.theta)) : Math.abs(p);
+            }
+            meanActivity(indices) {
+                if (!indices.length) return 0;
+                let t = 0;
+                for (const i of indices) t += this.rate(i);
+                return t / indices.length;
+            }
+        }
+        // ==END ENGINE==
+
+        // =========================================================================
+        // CANVAS, UI Y ENTIDADES
+        // =========================================================================
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        const brainCanvas = document.getElementById('brain-canvas');
+        const brainCtx = brainCanvas.getContext('2d');
+
+        let width, height;
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            brainCanvas.width = brainCanvas.offsetWidth;
+            brainCanvas.height = brainCanvas.offsetHeight;
+        }
+        window.addEventListener('resize', resize);
+
+        let simRunning = true;
+        let activeTool = 'thumper';
+        let thumperIntensity = 5;
+
+        const $ = id => document.getElementById(id);
+        $('btnThumper').addEventListener('click', () => {
+            activeTool = 'thumper';
+            $('btnThumper').className = "px-3 py-1.5 text-xs rounded border border-amber-500 bg-amber-500/20 text-amber-300 font-bold glow-amber";
+            $('btnSpice').className = "px-3 py-1.5 text-xs rounded border border-amber-800 bg-black/40 text-amber-600 hover:border-amber-500 hover:text-amber-300 font-bold";
+        });
+        $('btnSpice').addEventListener('click', () => {
+            activeTool = 'spice';
+            $('btnSpice').className = "px-3 py-1.5 text-xs rounded border border-orange-500 bg-orange-500/20 text-orange-300 font-bold glow-amber";
+            $('btnThumper').className = "px-3 py-1.5 text-xs rounded border border-amber-800 bg-black/40 text-amber-600 hover:border-amber-500 hover:text-amber-300 font-bold";
+        });
+        $('btnClear').addEventListener('click', () => { thumpers = []; spices = []; });
+        $('btnToggleSim').addEventListener('click', (e) => {
+            simRunning = !simRunning;
+            e.target.innerText = simRunning ? "PAUSAR SIM" : "REANUDAR SIM";
+        });
+        $('btnToggleHUD').addEventListener('click', () => {
+            const hud = $('connectomeHUD');
+            hud.classList.toggle('hidden');
+            $('btnToggleHUD').innerText = hud.classList.contains('hidden') ? "MOSTRAR HUD NEURAL" : "OCULTAR HUD NEURAL";
+        });
+        $('sliderVib').addEventListener('input', (e) => { thumperIntensity = parseFloat(e.target.value); });
+
+        let thumpers = [], spices = [], sandParticles = [];
+        for (let i = 0; i < 150; i++) {
+            sandParticles.push({
+                x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight,
+                size: Math.random() * 2 + 0.5, vx: Math.random() * 1.5 + 0.5,
+                vy: (Math.random() - 0.5) * 0.3, alpha: Math.random() * 0.6 + 0.2
+            });
+        }
+
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left, y = e.clientY - rect.top;
+            if (activeTool === 'thumper') thumpers.push({ x, y, pulseRadius: 0, maxRadius: 400, timer: 350 });
+            else spices.push({ x, y, radius: 30 + Math.random() * 20 });
+        });
+
+        // --- Conectoma y carga de archivos ---
+        const connectome = new Connectome();
+
+        function refreshSourceHUD() {
+            $('hudSource').innerText = connectome.source;
+            $('hudNeurons').innerText = connectome.N;
+            $('hudSyn').innerText = connectome.synthetic ? '—' : `${connectome.nChem} quím. / ${connectome.nGap} gap`;
+            $('hudNodes').innerText = `${connectome.N} NODOS`;
+        }
+        function setMsg(t, err) {
+            const el = $('msgLine');
+            el.innerText = t;
+            el.className = err ? 'text-red-400' : 'text-amber-500';
+            $('dropHint').style.opacity = 1;
+        }
+        function loadConnectomeInputs(inputs, label) {
+            try {
+                const net = parseConnectomeCSV(inputs);
+                connectome.setNetwork(net, 'REAL: ' + label);
+                refreshSourceHUD();
+                setMsg(`Conectoma cargado: ${net.names.length} neuronas, ${net.nChem} conexiones químicas, ${net.nGap} gap junctions. Archivos: ${net.report.join(', ')}. Mecano: ${connectome.mechIdx.length}, quimio: ${connectome.chemoIdx.length}, motoras: ${connectome.motorIndices.length}.`);
+                setTimeout(() => { $('dropHint').style.opacity = 0.25; }, 10000);
+            } catch (err) {
+                setMsg('Error al cargar: ' + err.message, true);
+            }
+        }
+        function loadConnectomeText(text, label) { loadConnectomeInputs([{ text, hint: label }], label); }
+        function loadFiles(fileList) {
+            const files = Array.from(fileList);
+            Promise.all(files.map(f => f.text().then(text => ({ text, hint: f.name }))))
+                .then(inputs => loadConnectomeInputs(inputs, files.length === 1 ? files[0].name : files.length + ' archivos'));
+        }
+        $('btnLoad').addEventListener('click', () => $('fileInput').click());
+        $('fileInput').addEventListener('change', e => { if (e.target.files.length) loadFiles(e.target.files); });
+        window.addEventListener('dragover', e => e.preventDefault());
+        window.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) loadFiles(e.dataTransfer.files); });
+        // Si la página se sirve por http(s) (GitHub Pages o un servidor local), carga sola los 6 CSV de ./data
+        if (location.protocol.startsWith('http')) {
+            const layers = ['ACh', 'electrical', 'GABA', 'Glu', 'Monoamines', 'Peptides'];
+            Promise.all(layers.map(l => {
+                const name = `CE_edge_${l}_weights.csv`;
+                return fetch('data/' + name).then(r => r.ok ? r.text() : Promise.reject()).then(text => ({ text, hint: name }));
+            })).then(inputs => loadConnectomeInputs(inputs, '6 archivos (data/)')).catch(() => {});
+        }
+        refreshSourceHUD();
+
+        // =========================================================================
+        // SANDWORM
+        // =========================================================================
+        class Sandworm {
+            constructor(x, y) {
+                this.x = x; this.y = y; this.heading = 0; this.speed = 2.0;
+                this.numSegments = 32; this.segmentLength = 14; this.segments = [];
+                for (let i = 0; i < this.numSegments; i++) {
+                    this.segments.push({ x: x - i * this.segmentLength, y: y, radius: this.calculateRadius(i) });
+                }
+                this.wavePhase = 0;
+            }
+            calculateRadius(index) {
+                if (index === 0) return 28;
+                if (index < 6) return 28 + index * 1.2;
+                if (index > this.numSegments - 8) return Math.max(4, (this.numSegments - index) * 3);
+                return 36;
+            }
+            // drive: 0..1 (velocidad). turn: -1..1 desde la red (null = demo sintética: giro geométrico)
+            update(drive, targetPos, turn = null, hasStim = true) {
+                this.speed = 0.8 + 3.7 * drive;
+                if (turn !== null) {
+                    this.heading += 0.09 * turn;                       // el giro lo decide la red
+                    if (!hasStim) this.heading += Math.sin(Date.now() * 0.002) * 0.02; // patrulla sin estímulos
+                } else if (targetPos) {
+                    const dx = targetPos.x - this.x, dy = targetPos.y - this.y;
+                    const targetAngle = Math.atan2(dy, dx);
+                    let angleDiff = targetAngle - this.heading;
+                    while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+                    while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+                    this.heading += angleDiff * 0.05;
+                } else {
+                    this.heading += Math.sin(Date.now() * 0.002) * 0.02;
+                }
+                this.x += Math.cos(this.heading) * this.speed;
+                this.y += Math.sin(this.heading) * this.speed;
+
+                this.wavePhase += 0.12;
+                this.segments[0].x = this.x; this.segments[0].y = this.y;
+                for (let i = 1; i < this.numSegments; i++) {
+                    const prev = this.segments[i - 1], curr = this.segments[i];
+                    let segAngle = Math.atan2(prev.y - curr.y, prev.x - curr.x);
+                    segAngle += Math.sin(this.wavePhase - i * 0.3) * (drive * 0.55);
+                    curr.x = prev.x - Math.cos(segAngle) * this.segmentLength;
+                    curr.y = prev.y - Math.sin(segAngle) * this.segmentLength;
+                }
+            }
+            draw(ctx) {
+                for (let i = this.numSegments - 1; i >= 0; i--) {
+                    const seg = this.segments[i];
+                    ctx.save();
+                    ctx.translate(seg.x, seg.y);
+                    let angle = i > 0 ? Math.atan2(this.segments[i - 1].y - seg.y, this.segments[i - 1].x - seg.x) : this.heading;
+                    ctx.rotate(angle);
+                    const isHead = (i === 0);
+
+                    ctx.beginPath(); ctx.arc(0, 0, seg.radius + 2, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(5, 2, 0, 0.6)'; ctx.fill();
+
+                    ctx.beginPath(); ctx.arc(0, 0, seg.radius, 0, Math.PI * 2);
+                    const grad = ctx.createRadialGradient(0, -seg.radius * 0.3, 2, 0, 0, seg.radius);
+                    if (isHead) {
+                        grad.addColorStop(0, '#92400e'); grad.addColorStop(0.7, '#451a03'); grad.addColorStop(1, '#1c0901');
+                    } else {
+                        grad.addColorStop(0, (i % 2 === 0) ? '#78350f' : '#451a03');
+                        grad.addColorStop(0.8, '#270e02'); grad.addColorStop(1, '#0f0501');
+                    }
+                    ctx.fillStyle = grad; ctx.fill();
+                    ctx.strokeStyle = '#d97706'; ctx.lineWidth = isHead ? 2 : 1;
+                    ctx.globalAlpha = 0.4; ctx.stroke(); ctx.globalAlpha = 1.0;
+
+                    if (isHead) {
+                        ctx.beginPath(); ctx.arc(0, 0, seg.radius * 0.65, 0, Math.PI * 2);
+                        ctx.fillStyle = '#0f0402'; ctx.fill();
+                        const numTeeth = 16;
+                        ctx.fillStyle = '#fef3c7';
+                        for (let t = 0; t < numTeeth; t++) {
+                            ctx.save();
+                            ctx.rotate((t / numTeeth) * Math.PI * 2);
+                            ctx.beginPath();
+                            ctx.moveTo(seg.radius * 0.65, 0);
+                            ctx.lineTo(seg.radius * 0.45, -2);
+                            ctx.lineTo(seg.radius * 0.45, 2);
+                            ctx.closePath(); ctx.fill();
+                            ctx.restore();
+                        }
+                    }
+                    ctx.restore();
+                }
+            }
+        }
+        const worm = new Sandworm(window.innerWidth / 2, window.innerHeight / 2);
+
+        // Lado del objeto respecto al rumbo del gusano: +1 derecha, -1 izquierda (0 = de frente).
+        // Detrás del gusano se satura al lado más cercano para que pueda dar la vuelta.
+        function sideOf(obj) {
+            if (!obj) return 0;
+            let d = Math.atan2(obj.y - worm.y, obj.x - worm.x) - worm.heading;
+            while (d < -Math.PI) d += Math.PI * 2;
+            while (d > Math.PI) d -= Math.PI * 2;
+            return Math.cos(d) >= 0 ? Math.sin(d) : (Math.sin(d) >= 0 ? 1 : -1);
+        }
+        let lastTurn = 0, lastDrive = 0;
+
+        // =========================================================================
+        // BUCLE PRINCIPAL
+        // =========================================================================
+        function animate() {
+            if (!width || !height) resize();
+
+            ctx.fillStyle = '#0c0804';
+            ctx.fillRect(0, 0, width, height);
+
+            ctx.strokeStyle = 'rgba(120, 53, 15, 0.08)';
+            ctx.lineWidth = 1;
+            const gridSize = 80;
+            for (let x = 0; x < width; x += gridSize) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke(); }
+            for (let y = 0; y < height; y += gridSize) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke(); }
+
+            ctx.fillStyle = '#f59e0b';
+            sandParticles.forEach(p => {
+                p.x += p.vx; p.y += p.vy;
+                if (p.x > width) p.x = 0;
+                if (p.y < 0 || p.y > height) p.y = Math.random() * height;
+                ctx.globalAlpha = p.alpha * 0.4;
+                ctx.fillRect(p.x, p.y, p.size, p.size);
+            });
+            ctx.globalAlpha = 1.0;
+
+            // Especia
+            let maxSpiceSignal = 0, closestSpice = null, minSpiceDist = Infinity;
+            for (let index = spices.length - 1; index >= 0; index--) {
+                const spice = spices[index];
+                const spiceGrad = ctx.createRadialGradient(spice.x, spice.y, 2, spice.x, spice.y, spice.radius * 1.8);
+                spiceGrad.addColorStop(0, 'rgba(249, 115, 22, 0.8)');
+                spiceGrad.addColorStop(0.5, 'rgba(217, 119, 6, 0.4)');
+                spiceGrad.addColorStop(1, 'rgba(120, 53, 15, 0)');
+                ctx.fillStyle = spiceGrad;
+                ctx.beginPath(); ctx.arc(spice.x, spice.y, spice.radius * 2, 0, Math.PI * 2); ctx.fill();
+
+                const dist = Math.hypot(worm.x - spice.x, worm.y - spice.y);
+                if (dist < minSpiceDist) { minSpiceDist = dist; closestSpice = spice; }
+                const signal = Math.max(0, 1.0 - dist / 500);
+                if (signal > maxSpiceSignal) maxSpiceSignal = signal;
+                if (dist < spice.radius + 15) {
+                    spice.radius -= 0.15;
+                    if (spice.radius <= 5) spices.splice(index, 1);
+                }
+            }
+
+            // Thumpers
+            let maxSeismicSignal = 0, closestThumper = null, minThumperDist = Infinity;
+            for (let index = thumpers.length - 1; index >= 0; index--) {
+                const t = thumpers[index];
+                ctx.save();
+                ctx.translate(t.x, t.y);
+                ctx.fillStyle = '#78350f'; ctx.fillRect(-4, -12, 8, 24);
+                ctx.fillStyle = '#f59e0b'; ctx.fillRect(-6, -16, 12, 6);
+                ctx.fillStyle = (Math.sin(Date.now() * 0.01) > 0) ? '#ef4444' : '#7f1d1d';
+                ctx.beginPath(); ctx.arc(0, -16, 3, 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+
+                t.pulseRadius += 2.5 * (thumperIntensity / 5);
+                if (t.pulseRadius > t.maxRadius) t.pulseRadius = 0;
+                ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.5;
+                ctx.globalAlpha = Math.max(0, 1 - t.pulseRadius / t.maxRadius);
+                ctx.beginPath(); ctx.arc(t.x, t.y, t.pulseRadius, 0, Math.PI * 2); ctx.stroke();
+                ctx.globalAlpha = 1.0;
+
+                t.timer--;
+                if (t.timer <= 0) { thumpers.splice(index, 1); continue; }
+
+                const dist = Math.hypot(worm.x - t.x, worm.y - t.y);
+                if (dist < minThumperDist) { minThumperDist = dist; closestThumper = t; }
+                const signal = Math.max(0, 1.0 - dist / 600) * (thumperIntensity / 5);
+                if (signal > maxSeismicSignal) maxSeismicSignal = signal;
+            }
+
+            const activeTarget = closestThumper || closestSpice;
+
+            // Conectoma -> gusano
+            if (simRunning) {
+                connectome.step(maxSeismicSignal, maxSpiceSignal, sideOf(closestThumper), sideOf(closestSpice));
+                lastDrive = connectome.driveValue();
+                lastTurn = connectome.synthetic ? 0 : connectome.turn();
+                worm.update(lastDrive, activeTarget, connectome.synthetic ? null : lastTurn, (maxSeismicSignal + maxSpiceSignal) > 0);
+            }
+
+            worm.draw(ctx);
+            updateHUD(maxSeismicSignal, maxSpiceSignal);
+            requestAnimationFrame(animate);
+        }
+
+        const CLS_COLORS = ['#f59e0b', '#d97706', '#2a9d8f', '#a7c957'];
+
+        function updateHUD(seismicVal, spiceVal) {
+            $('sensory-stat').innerText = (seismicVal * 10).toFixed(2);
+            $('barSeismic').style.width = Math.min(100, seismicVal * 100) + "%";
+            $('spice-stat').innerText = (spiceVal * 10).toFixed(2);
+            $('barSpice').style.width = Math.min(100, spiceVal * 100) + "%";
+
+            $('inter-stat').innerText = connectome.meanActivity(connectome.interIndices).toFixed(3);
+            $('motor-stat').innerText = connectome.meanActivity(connectome.motorIndices).toFixed(3);
+            $('turn-stat').innerText = connectome.synthetic ? '—' : (lastTurn >= 0 ? '→ ' : '← ') + Math.abs(lastTurn).toFixed(2);
+            $('drive-stat').innerText = lastDrive.toFixed(2);
+            $('speed-stat').innerText = (worm.speed * 12).toFixed(1) + " px/s";
+
+            if (!brainCanvas.width) return;
+            brainCtx.fillStyle = '#090909';
+            brainCtx.fillRect(0, 0, brainCanvas.width, brainCanvas.height);
+            const N = connectome.N, barWidth = brainCanvas.width / N;
+            for (let i = 0; i < N; i++) {
+                const pv = connectome.potentials[i];
+                const h = Math.min(brainCanvas.height, (connectome.rect ? Math.max(0, pv) : Math.abs(pv)) * 15);
+                brainCtx.fillStyle = CLS_COLORS[connectome.cls[i]];
+                brainCtx.fillRect(i * barWidth, brainCanvas.height - h, Math.max(barWidth - 0.5, 0.5), h);
+            }
+        }
+
+        window.onload = () => { resize(); animate(); };
+    </script>
+</body>
+</html>
