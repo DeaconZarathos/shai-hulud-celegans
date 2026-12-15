@@ -4,7 +4,7 @@ Un gusano de arena de *Dune* cuyo "cerebro" es el conectoma real de *Caenorhabdi
 
 Todo corre en el navegador, en un solo archivo HTML (`index.html`), sin instalar nada.
 
-> **Demo:** `https://<tu-usuario>.github.io/<nombre-del-repo>/` (después de activar GitHub Pages, ver más abajo).
+> **Demo:** `https://deaconzarathos.github.io/shai-hulud-celegans/` (después de activar GitHub Pages, ver más abajo).
 
 ## Cómo ejecutarlo
 
